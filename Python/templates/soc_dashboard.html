@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="grid g-stats">
+  <article class="card stat" style="--c:var(--green)"><div class="ico">✓</div><div><span>Authorized today</span><b id="authorized-count">0</b></div></article>
+  <article class="card stat" style="--c:var(--red)"><div class="ico">!</div><div><span>Denied today</span><b id="denied-count">0</b></div></article>
+  <article class="card stat" style="--c:var(--cyan)"><div class="ico">♙</div><div><span>Enrolled people</span><b id="people-count">0</b></div></article>
+  <article class="card stat" style="--c:var(--amber)"><div class="ico">⚑</div><div><span>Open alerts</span><b id="alert-count">0</b></div></article>
+</section>
+
+<section class="grid g-main">
+  <article class="card">
+    <h2><span>Live camera</span><span class="sp"></span><span class="badge b-info">YuNet + SFace</span></h2>
+    <div class="cam tall"><img id="live-frame" src="/live.jpg" alt="Live annotated camera feed"
+      style="width:100%;height:100%;object-fit:contain;background:#02040a"></div>
+    <p class="muted" style="margin-top:10px">Recognition runs on the local backend; the browser only displays the live feed.</p>
+  </article>
+  <div class="stack">
+    <article class="card"><h2>Latest access decision</h2><div id="latest-event" class="res idle">
+      <div class="hd">SYSTEM STATUS</div><div class="nm">Waiting for a visitor</div>
+      <div class="kv">Detection responds as soon as the camera sees a face.</div>
+    </div></article>
+    <article class="card"><h2>Alerts <span class="sp"></span><span id="alert-badge" class="badge b-info">0 open</span></h2>
+      <div id="alerts" class="alist"><div class="empty">No alerts.</div></div>
+    </article>
+  </div>
+</section>
+
+<section class="grid g-2">
+  <article class="card">
+    <h2>Authorized people</h2>
+    <form id="enroll-form">
+      <div class="toolbar">
+        <input id="person-name" name="name" required minlength="2" maxlength="32"
+               pattern="[A-Za-z0-9_-]+" placeholder="Name (letters, digits, _ or -)">
+        <button id="enroll-button" class="btn" type="submit">Enroll &amp; authorize</button>
+      </div>
+    </form>
+    <p id="enrollment-state" class="muted" aria-live="polite">
+      Guided enrollment opens the camera window, captures face poses, trains the model, then resumes detection.
+    </p>
+    <div class="tw" style="margin-top:14px"><table>
+      <thead><tr><th>Name</th><th>Access</th><th>Enrolled</th><th>Actions</th></tr></thead>
+      <tbody id="people"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+    </table></div>
+  </article>
+  <article class="card">
+    <h2>Recent activity <span class="sp"></span><a class="btn ghost sm" href="/api/events.csv">Export CSV</a></h2>
+    <div class="tw"><table>
+      <thead><tr><th>Time</th><th>Person</th><th>Decision</th><th>Score</th></tr></thead>
+      <tbody id="events"><tr><td colspan="4" class="muted">Loading...</td></tr></tbody>
+    </table></div>
+  </article>
+</section>
+{% endblock %}

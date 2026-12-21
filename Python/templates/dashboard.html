@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Front Door Security</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e8ecf3; --muted:#8a93a6; --blue:#3b82f6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; gap:14px; padding:14px 22px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:20px; margin:0; flex:1; }
+  .pill { padding:4px 10px; border-radius:999px; font-size:13px; background:#333; }
+  .pill.on { background:#14532d; } .pill.off { background:#7f1d1d; }
+  button, .btn { background:var(--blue); color:#fff; border:0; border-radius:6px; padding:7px 12px; cursor:pointer;
+                 font-size:13px; text-decoration:none; display:inline-block; }
+  button.secondary, .btn.secondary { background:#2a2f3a; }
+  main { display:grid; grid-template-columns: 1.4fr 1fr; gap:18px; padding:18px 22px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  .panel h2 { font-size:13px; margin:0 0 10px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.05em; }
+  .banner { border-radius:10px; padding:18px; font-size:22px; font-weight:700; margin-bottom:18px; background:#262b36; }
+  .banner.green { background:#14532d; }
+  .banner.amber { background:#78350f; }
+  .banner.red { background:#7f1d1d; animation: pulse 1s infinite alternate; }
+  @keyframes pulse { to { opacity:.6; } }
+  #live { width:100%; border-radius:8px; background:#000; min-height:260px; display:block; object-fit:contain; }
+  .cards { display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; margin-top:14px; }
+  .card { background:#11141a; border:1px solid var(--line); border-radius:8px; padding:12px; font-size:13px; color:var(--muted); }
+  .card b { display:block; font-size:26px; margin-top:4px; color:var(--text); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; }
+  .tag { padding:2px 8px; border-radius:6px; font-size:12px; font-weight:600; }
+  .tag.authorized, .tag.granted { background:#14532d; color:#bbf7d0; }
+  .tag.unrecognized { background:#7f1d1d; color:#fecaca; }
+  .tag.revoked { background:#78350f; color:#fde68a; }
+  .alert { display:flex; gap:10px; align-items:center; justify-content:space-between; padding:10px;
+           border:1px solid var(--line); border-radius:8px; margin-bottom:8px; }
+  .alert.critical { border-color:#7f1d1d; } .alert.warning { border-color:#78350f; }
+  .muted { color:var(--muted); font-size:13px; }
+  .filters { margin-bottom:10px; }
+  .filters button { margin-right:6px; }
+  .wide { grid-column: 1 / -1; }
+  img.thumb { height:44px; border-radius:4px; vertical-align:middle; }
+  .enroll-form { display:flex; gap:8px; margin-bottom:8px; }
+  .enroll-form input { min-width:0; flex:1; background:#11141a; border:1px solid var(--line); border-radius:6px;
+                       color:var(--text); padding:7px 9px; font:inherit; }
+  button:disabled { opacity:.55; cursor:wait; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Front Door Security</h1>
+  <span id="camera" class="pill">Camera: checking...</span>
+  <span id="clock" class="muted"></span>
+  <button id="sound" class="secondary" title="Play a beep when someone is denied">Enable sound</button>
+  <a class="btn secondary" href="/api/events.csv">Export CSV</a>
+</header>
+
+<main>
+  <section>
+    <div id="banner" class="banner">Connecting...</div>
+    <div class="panel">
+      <h2>Live camera</h2>
+      <img id="live" alt="Camera view appears once detection is running">
+      <div class="cards">
+        <div class="card">Authorized today<b id="c-ok">0</b></div>
+        <div class="card">Denied today<b id="c-bad">0</b></div>
+        <div class="card">Open alerts<b id="c-alerts">0</b></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="panel">
+      <h2>Alerts</h2>
+      <div id="alerts"><span class="muted">No open alerts.</span></div>
+    </div>
+    <div class="panel" style="margin-top:18px">
+      <h2>Enrolled people</h2>
+      <form id="enroll-form" class="enroll-form">
+        <input id="enroll-name" name="name" required minlength="2" maxlength="32"
+               pattern="[A-Za-z0-9_-]+" placeholder="New person's name" aria-label="New person's name">
+        <button id="enroll-submit" type="submit">Enroll &amp; authorize</button>
+      </form>
+      <p id="enroll-status" class="muted" aria-live="polite">
+        Starts the guided camera enrollment. Keep only the person being enrolled in view.
+      </p>
+      <table><thead><tr><th>Name</th><th>Access</th><th></th></tr></thead>
+      <tbody id="people"></tbody></table>
+    </div>
+  </section>
+
+  <section class="panel wide">
+    <h2>Visit log</h2>
+    <div class="filters">
+      <button data-filter="">All</button>
+      <button data-filter="authorized" class="secondary">Authorized</button>
+      <button data-filter="unrecognized" class="secondary">Denied</button>
+      <button data-filter="revoked" class="secondary">Revoked</button>
+    </div>
+    <table>
+      <thead><tr><th>Time</th><th>Result</th><th>Visitor</th><th>Match score</th><th>Snapshot</th></tr></thead>
+      <tbody id="events"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c =>
+  ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const pretty = ts => String(ts || "").replace("T", " ");
+
+let filter = "";
+let lastEventId = null;
+let audio = null;
+let soundOn = false;
+let liveBusy = false;
+
+async function getJSON(url, options) {
+  const r = await fetch(url, options);
+  if (!r.ok) throw new Error(url + " returned " + r.status);
+  return r.json();
+}
+
+// ---- Sound alert for denied visitors (browsers need a click first) ----
+$("sound").onclick = () => {
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  soundOn = !soundOn;
+  $("sound").textContent = soundOn ? "Sound on" : "Enable sound";
+};
+function beep() {
+  if (!soundOn || !audio) return;
+  const osc = audio.createOscillator(), gain = audio.createGain();
+  osc.frequency.value = 880; gain.gain.value = 0.15;
+  osc.connect(gain); gain.connect(audio.destination);
+  osc.start(); osc.stop(audio.currentTime + 0.35);
+}
+
+// ---- Live camera image ----
+function refreshLive() {
+  if (liveBusy) return;
+  liveBusy = true;
+  const img = $("live");
+  img.onload = img.onerror = () => { liveBusy = false; };
+  img.src = "/live.jpg?t=" + Date.now();
+}
+
+// ---- Banner for the most recent event ----
+function renderBanner(last, cameraOn) {
+  const b = $("banner");
+  b.className = "banner";
+  if (!last) {
+    b.textContent = cameraOn ? "Camera ready - waiting for a visitor" : "No events yet";
+    return;
+  }
+  const age = (Date.now() - new Date(last.ts).getTime()) / 1000;
+  if (last.status === "unrecognized" && age < 30) {
+    b.classList.add("red");
+    b.textContent = `ALERT: unrecognized visitor ${Math.round(age)} s ago`;
+  } else if (last.status === "revoked" && age < 30) {
+    b.classList.add("amber");
+    b.textContent = `Revoked person tried to enter: ${last.visitor}`;
+  } else if (last.status === "authorized") {
+    b.classList.add("green");
+    b.textContent = `Access granted to ${last.visitor} (${Math.round(age)} s ago)`;
+  } else {
+    b.textContent = `Last visit: ${last.status} (${Math.round(age)} s ago)`;
+  }
+}
+
+// ---- Panels ----
+async function loadEvents() {
+  const q = filter ? `&status=${encodeURIComponent(filter)}` : "";
+  const rows = await getJSON(`/api/events?limit=60${q}`);
+  $("events").innerHTML = rows.length ? rows.map(e => `
+    <tr>
+      <td>${esc(pretty(e.ts))}</td>
+      <td><span class="tag ${esc(e.status)}">${esc(e.status)}</span></td>
+      <td>${esc(e.visitor || "-")}</td>
+      <td>${e.confidence == null ? "" : Number(e.confidence).toFixed(2)}</td>
+      <td>${e.snapshot ? `<a href="/alerts/${encodeURIComponent(e.snapshot)}" target="_blank">
+             <img class="thumb" src="/alerts/${encodeURIComponent(e.snapshot)}"></a>` : ""}</td>
+    </tr>`).join("")
+    : `<tr><td colspan="5" class="muted">No events yet.</td></tr>`;
+}
+
+async function loadAlerts() {
+  const rows = await getJSON("/api/alerts?open=1");
+  $("alerts").innerHTML = rows.length ? rows.map(a => `
+    <div class="alert ${esc(a.level)}">
+      <div><b>${esc(a.message)}</b><div class="muted">${esc(pretty(a.ts))}</div></div>
+      <button class="secondary" data-ack="${Number(a.id)}">Acknowledge</button>
+    </div>`).join("")
+    : `<span class="muted">No open alerts.</span>`;
+}
+
+async function loadPeople() {
+  const rows = await getJSON("/api/visitors");
+  $("people").innerHTML = rows.length ? rows.map(v => `
+    <tr>
+      <td>${esc(v.name)}</td>
+      <td><span class="tag ${v.authorized ? "granted" : "revoked"}">${v.authorized ? "granted" : "revoked"}</span></td>
+      <td><button class="secondary" data-name="${esc(v.name)}" data-allow="${v.authorized ? "false" : "true"}">
+          ${v.authorized ? "Revoke" : "Grant"}</button></td>
+    </tr>`).join("")
+    : `<tr><td colspan="3" class="muted">No one enrolled yet.</td></tr>`;
+}
+
+async function loadEnrollment() {
+  const state = await getJSON("/api/enrollment");
+  const button = $("enroll-submit");
+  button.disabled = state.status === "queued" || state.status === "running";
+  if (state.status === "queued") {
+    $("enroll-status").textContent = "Waiting for detection to pause and hand the camera to enrollment...";
+  } else if (state.status === "running") {
+    $("enroll-status").textContent = state.message + " Follow the pose instructions in the camera window.";
+  } else if (state.status === "completed" || state.status === "failed") {
+    $("enroll-status").textContent = state.message;
+    if (state.status === "completed") loadPeople();
+  }
+}
+
+async function refresh() {
+  try {
+    const s = await getJSON("/api/status");
+    $("camera").textContent = s.camera_online ? "Camera: online" : "Camera: offline";
+    $("camera").className = "pill " + (s.camera_online ? "on" : "off");
+    $("c-ok").textContent = s.today.authorized;
+    $("c-bad").textContent = s.today.unrecognized + s.today.revoked;
+    $("c-alerts").textContent = s.open_alerts;
+    renderBanner(s.last_event, s.camera_online);
+    if (s.last_event) {
+      if (lastEventId !== null && s.last_event.id !== lastEventId && s.last_event.status !== "authorized") beep();
+      lastEventId = s.last_event.id;
+    }
+    await Promise.all([loadEvents(), loadAlerts(), loadPeople(), loadEnrollment()]);
+    $("clock").textContent = new Date().toLocaleTimeString();
+  } catch (err) {
+    $("camera").textContent = "Server offline";
+    $("camera").className = "pill off";
+  }
+}
+
+// ---- Button actions (event delegation, so names never break the HTML) ----
+$("enroll-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const button = $("enroll-submit");
+  button.disabled = true;
+  $("enroll-status").textContent = "Requesting camera enrollment...";
+  try {
+    const result = await getJSON("/api/enrollment", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: $("enroll-name").value.trim() }),
+    });
+    $("enroll-status").textContent = result.status === "queued"
+      ? "Enrollment queued. The camera will open for guided face capture."
+      : "Enrollment request accepted.";
+    await loadEnrollment();
+  } catch (err) {
+    $("enroll-status").textContent = err.message;
+    button.disabled = false;
+  }
+});
+document.querySelectorAll("[data-filter]").forEach(btn => btn.onclick = () => {
+  filter = btn.dataset.filter;
+  document.querySelectorAll("[data-filter]").forEach(b => b.classList.toggle("secondary", b !== btn));
+  loadEvents();
+});
+$("alerts").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-ack]");
+  if (!btn) return;
+  await fetch(`/api/alerts/${btn.dataset.ack}/ack`, { method: "POST" });
+  loadAlerts();
+});
+$("people").addEventListener("click", async e => {
+  const btn = e.target.closest("[data-name]");
+  if (!btn) return;
+  await fetch(`/api/visitors/${encodeURIComponent(btn.dataset.name)}/access`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ authorized: btn.dataset.allow === "true" }),
+  });
+  loadPeople();
+});
+
+refresh();
+setInterval(refresh, 2000);
+refreshLive();
+setInterval(refreshLive, 400);
+</script>
+</body>
+</html>

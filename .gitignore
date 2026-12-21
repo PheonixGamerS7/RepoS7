@@ -1,0 +1,25 @@
+# Generated or private data: never commit or sync these
+venv/
+__pycache__/
+Face_Data/
+Alerts/
+Database/
+Logs/
+Python/model/
+Python/weights/*.onnx
+*.blend1
+
+# Local configuration, credentials, and private model/data artifacts
+.env
+.env.*
+!.env.example
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.pfx
+*.p12
+secrets.*
+credentials.*
