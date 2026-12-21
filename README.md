@@ -1,4 +1,4 @@
-# Smart Home Security Module
+# Project_JARS: Smart Home Security Module
 
 A front-door face-recognition system. A webcam identifies each visitor. Enrolled people are
 let in: the door opens in a 3D Blender house. Anyone else, or a person whose access has been
