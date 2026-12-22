@@ -1,5 +1,8 @@
 # Project_JARS: Smart Home Security Module
 
+This repository also contains the separate [Printer Management System](./printer_management/),
+which stores print-job records in Supabase. Its credentials and print history are not stored in GitHub.
+
 A front-door face-recognition system. A webcam identifies each visitor. Enrolled people are
 let in: the door opens in a 3D Blender house. Anyone else, or a person whose access has been
 revoked, is denied: the door stays shut, an alert and a snapshot are saved, and the dashboard shows it.
